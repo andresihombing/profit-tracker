@@ -1,11 +1,22 @@
+export type TransactionStatus = "BELUM_SELESAI" | "SELESAI";
+
 export type TransactionDTO = {
   id: string;
   date: string;
+  orderTime: string | null;
+  orderCode: string | null;
+  status: TransactionStatus;
+  brand: string | null;
+  outlet: string | null;
+  customerName: string | null;
+  whatsapp: string | null;
   description: string;
+  itemCount: number | null;
   salesAmount: number;
   capitalAmount: number;
   profitAmount: number;
   note: string | null;
+  completedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };

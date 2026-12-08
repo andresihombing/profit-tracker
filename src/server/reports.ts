@@ -66,9 +66,52 @@ export async function getTransactionsPage(
   userId: string,
   page = 1,
   pageSize = 10,
-): Promise<PaginatedTransactions> {
-  const where = { userId };
-  const [total, items] = await Promise.all([
+  filters?: {
+    status?: string;
+    query?: string;
+    startDate?: Date;
+    endDate?: Date;
+  },
+): Promise<PaginatedTransactions & { counts: { all: number; pending: number; done: number } }> {
+  const statusFilter =
+    filters?.status === "BELUM_SELESAI" || filters?.status === "SELESAI"
+      ? filters.status
+      : undefined;
+  const search = filters?.query?.trim();
+
+  const dateFilter =
+    filters?.startDate || filters?.endDate
+      ? {
+          date: {
+            ...(filters.startDate ? { gte: filters.startDate } : {}),
+            ...(filters.endDate ? { lte: filters.endDate } : {}),
+          },
+        }
+      : {};
+
+  const baseWhere = {
+    userId,
+    ...dateFilter,
+    ...(search
+      ? {
+          OR: [
+            { customerName: { contains: search, mode: "insensitive" as const } },
+            { whatsapp: { contains: search, mode: "insensitive" as const } },
+            { orderCode: { contains: search, mode: "insensitive" as const } },
+            { outlet: { contains: search, mode: "insensitive" as const } },
+            { brand: { contains: search, mode: "insensitive" as const } },
+            { description: { contains: search, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+
+  const where = {
+    ...baseWhere,
+    ...(statusFilter ? { status: statusFilter } : {}),
+  };
+
+  const [total, items, allCount, pendingCount, doneCount] = await Promise.all([
     prisma.transaction.count({ where }),
     prisma.transaction.findMany({
       where,
@@ -76,6 +119,9 @@ export async function getTransactionsPage(
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
+    prisma.transaction.count({ where: baseWhere }),
+    prisma.transaction.count({ where: { ...baseWhere, status: "BELUM_SELESAI" } }),
+    prisma.transaction.count({ where: { ...baseWhere, status: "SELESAI" } }),
   ]);
 
   return {
@@ -84,5 +130,10 @@ export async function getTransactionsPage(
     pageSize,
     total,
     pageCount: Math.max(1, Math.ceil(total / pageSize)),
+    counts: {
+      all: allCount,
+      pending: pendingCount,
+      done: doneCount,
+    },
   };
 }

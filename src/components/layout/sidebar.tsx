@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   LayoutDashboard,
+  MessageSquareQuote,
   ReceiptText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/transactions", label: "Transaksi", icon: ReceiptText },
+  { href: "/reviews", label: "Ulasan", icon: MessageSquareQuote },
   { href: "/reports", label: "Laporan", icon: BarChart3 },
 ];
 

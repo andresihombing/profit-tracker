@@ -18,6 +18,7 @@ model User {
   accounts      Account[]
   sessions      Session[]
   transactions  Transaction[]
+  reviews       Review[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -59,18 +60,46 @@ model VerificationToken {
 }
 
 model Transaction {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   date          DateTime
+  orderTime     String?
+  orderCode     String?
+  status        String    @default("BELUM_SELESAI")
+  brand         String?
+  outlet        String?
+  customerName  String?
+  whatsapp      String?
   description   String
-  salesAmount   Decimal  @db.Decimal(15, 2)
-  capitalAmount Decimal  @db.Decimal(15, 2)
-  profitAmount  Decimal  @db.Decimal(15, 2)
+  itemCount     Int?
+  salesAmount   Decimal   @db.Decimal(15, 2)
+  capitalAmount Decimal   @db.Decimal(15, 2)
+  profitAmount  Decimal   @db.Decimal(15, 2)
   note          String?
+  completedAt   DateTime?
   userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([userId, date])
+  @@index([userId, status])
   @@index([date])
+}
+
+model Review {
+  id           String   @id @default(uuid())
+  customerName String
+  maskedPhone  String
+  brand        String
+  orderCode    String?
+  rating       Int
+  tags         String[]
+  comment      String
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([userId, brand])
 }

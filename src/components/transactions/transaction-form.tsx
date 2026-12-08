@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { calculateProfit, formatRupiah } from "@/lib/money";
-import { formatDateOnly, todayUtcDate } from "@/lib/date-range";
+import { APP_TIMEZONE, formatDateOnly, todayUtcDate } from "@/lib/date-range";
 import { createTransaction, updateTransaction } from "@/server/transactions";
 import {
   transactionSchema,
@@ -19,6 +20,35 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+function currentJakartaTime(): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: APP_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+}
+
+function generateOrderCode(brand?: string): string {
+  const prefix = (brand ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("")
+    .slice(0, 3) || "TRX";
+
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 4; i += 1) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `${prefix}-${yy}${mm}-${suffix}`;
+}
+
 export function TransactionForm({
   transaction,
 }: {
@@ -29,7 +59,15 @@ export function TransactionForm({
     resolver: zodResolver(transactionSchema) as Resolver<TransactionInput>,
     defaultValues: {
       date: transaction ? transaction.date.slice(0, 10) : formatDateOnly(todayUtcDate()),
+      orderTime: transaction?.orderTime ?? currentJakartaTime(),
+      orderCode: transaction?.orderCode ?? "",
+      status: transaction?.status ?? "BELUM_SELESAI",
+      brand: transaction?.brand ?? "",
+      outlet: transaction?.outlet ?? "",
+      customerName: transaction?.customerName ?? "",
+      whatsapp: transaction?.whatsapp ?? "",
       description: transaction?.description ?? "",
+      itemCount: transaction?.itemCount ?? "",
       salesAmount: transaction?.salesAmount ?? 0,
       capitalAmount: transaction?.capitalAmount ?? 0,
       note: transaction?.note ?? "",
@@ -38,6 +76,7 @@ export function TransactionForm({
 
   const sales = Number(useWatch({ control: form.control, name: "salesAmount" }) || 0);
   const capital = Number(useWatch({ control: form.control, name: "capitalAmount" }) || 0);
+  const brandValue = useWatch({ control: form.control, name: "brand" });
   const profit = Number.isFinite(sales) && Number.isFinite(capital)
     ? calculateProfit(sales, capital)
     : 0;
@@ -64,30 +103,152 @@ export function TransactionForm({
       <CardHeader>
         <CardTitle>{transaction ? "Ubah transaksi" : "Tambah transaksi"}</CardTitle>
         <CardDescription>
-          Keuntungan dihitung otomatis dari penjualan dikurangi modal. Nilai bisa negatif jika merugi.
+          Lengkapi detail pesanan, pelanggan, dan nominal. Keuntungan dihitung otomatis dari penjualan dikurangi modal.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form className="grid gap-5" onSubmit={form.handleSubmit(onSubmit)}>
-          <Field
-            label="Tanggal"
-            htmlFor="date"
-            error={form.formState.errors.date?.message}
-          >
-            <Input id="date" type="date" {...form.register("date")} />
-          </Field>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Tanggal"
+              htmlFor="date"
+              error={form.formState.errors.date?.message}
+            >
+              <Input id="date" type="date" {...form.register("date")} />
+            </Field>
+            <Field
+              label="Jam pesanan"
+              htmlFor="orderTime"
+              error={form.formState.errors.orderTime?.message}
+            >
+              <Input id="orderTime" type="time" {...form.register("orderTime")} />
+            </Field>
+          </div>
 
-          <Field
-            label="Nama transaksi"
-            htmlFor="description"
-            error={form.formState.errors.description?.message}
-          >
-            <Input
-              id="description"
-              placeholder="Misalnya penjualan harian toko"
-              {...form.register("description")}
-            />
-          </Field>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Kode pesanan"
+              htmlFor="orderCode"
+              error={form.formState.errors.orderCode?.message}
+            >
+              <div className="flex gap-2">
+                <Input
+                  id="orderCode"
+                  placeholder="Misalnya KK-2612-J2BM"
+                  {...form.register("orderCode")}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() =>
+                    form.setValue("orderCode", generateOrderCode(brandValue), {
+                      shouldDirty: true,
+                    })
+                  }
+                >
+                  <Sparkles className="size-3.5" />
+                  Buat
+                </Button>
+              </div>
+            </Field>
+            <Field
+              label="Status pesanan"
+              htmlFor="status"
+              error={form.formState.errors.status?.message}
+            >
+              <select
+                id="status"
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                {...form.register("status")}
+              >
+                <option value="BELUM_SELESAI">Belum Selesai</option>
+                <option value="SELESAI">Selesai</option>
+              </select>
+            </Field>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Brand / Toko"
+              htmlFor="brand"
+              error={form.formState.errors.brand?.message}
+            >
+              <Input
+                id="brand"
+                placeholder="Misalnya Kopi Kenangan"
+                {...form.register("brand")}
+              />
+            </Field>
+            <Field
+              label="Outlet / Cabang"
+              htmlFor="outlet"
+              error={form.formState.errors.outlet?.message}
+            >
+              <Input
+                id="outlet"
+                placeholder="Misalnya Ruko Harapan Indah"
+                {...form.register("outlet")}
+              />
+            </Field>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Nama pelanggan"
+              htmlFor="customerName"
+              error={form.formState.errors.customerName?.message}
+            >
+              <Input
+                id="customerName"
+                placeholder="Misalnya Titan"
+                {...form.register("customerName")}
+              />
+            </Field>
+            <Field
+              label="Nomor WhatsApp"
+              htmlFor="whatsapp"
+              error={form.formState.errors.whatsapp?.message}
+            >
+              <Input
+                id="whatsapp"
+                type="tel"
+                inputMode="tel"
+                placeholder="Misalnya 082120292352"
+                {...form.register("whatsapp")}
+              />
+            </Field>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-[1fr_160px]">
+            <Field
+              label="Item / Nama transaksi"
+              htmlFor="description"
+              error={form.formState.errors.description?.message}
+            >
+              <Input
+                id="description"
+                placeholder="Misalnya Kopi Kenangan Mantan x3 (Regular)"
+                {...form.register("description")}
+              />
+            </Field>
+            <Field
+              label="Jumlah item/cup"
+              htmlFor="itemCount"
+              error={form.formState.errors.itemCount?.message}
+            >
+              <Input
+                id="itemCount"
+                type="number"
+                min={1}
+                step="1"
+                inputMode="numeric"
+                placeholder="3"
+                {...form.register("itemCount")}
+              />
+            </Field>
+          </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field

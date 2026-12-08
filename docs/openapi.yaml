@@ -1,0 +1,463 @@
+openapi: 3.0.3
+info:
+  title: Profit Tracker API
+  version: 1.0.0
+  description: API transaksi dan ulasan. Semua data dibatasi ke akun target (accountEmail).
+servers:
+  - url: http://localhost:43123
+security:
+  - ApiKeyAuth: []
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+  parameters:
+    AccountEmail:
+      name: accountEmail
+      in: query
+      required: false
+      description: Email akun target (default dari env TRANSACTIONS_API_USER_EMAIL). Bisa juga via header x-user-email atau body.
+      schema: { type: string, example: andresihom@gmail.com }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, default: 1, minimum: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+    Query:
+      name: q
+      in: query
+      schema: { type: string }
+    TxId:
+      name: id
+      in: path
+      required: true
+      description: UUID transaksi atau orderCode
+      schema: { type: string, example: KK-2612-J2BM }
+    ReviewId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    Error:
+      type: object
+      properties:
+        ok: { type: boolean, example: false }
+        error: { type: string }
+        issues: { type: array, items: { type: object } }
+    TransactionStatus:
+      type: string
+      enum: [BELUM_SELESAI, SELESAI]
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date-time }
+        orderTime: { type: string, nullable: true, example: "14:06" }
+        orderCode: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/TransactionStatus" }
+        brand: { type: string, nullable: true }
+        outlet: { type: string, nullable: true }
+        customerName: { type: string, nullable: true }
+        whatsapp: { type: string, nullable: true }
+        description: { type: string }
+        itemCount: { type: integer, nullable: true }
+        salesAmount: { type: number }
+        capitalAmount: { type: number }
+        profitAmount: { type: number }
+        note: { type: string, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TransactionCreate:
+      type: object
+      required: [description, salesAmount]
+      properties:
+        accountEmail: { type: string }
+        date: { type: string, example: "2026-12-07" }
+        orderTime: { type: string, example: "14:06" }
+        orderCode: { type: string, maxLength: 60 }
+        status: { $ref: "#/components/schemas/TransactionStatus" }
+        brand: { type: string, maxLength: 100 }
+        outlet: { type: string, maxLength: 120 }
+        customerName: { type: string, maxLength: 100 }
+        whatsapp: { type: string, maxLength: 30 }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        itemCount: { type: integer, minimum: 1 }
+        salesAmount: { type: number, minimum: 0 }
+        capitalAmount: { type: number, minimum: 0, default: 0 }
+        note: { type: string, maxLength: 1000 }
+    TransactionUpdate:
+      type: object
+      description: Semua field opsional (partial update).
+      properties:
+        accountEmail: { type: string }
+        date: { type: string }
+        orderTime: { type: string }
+        orderCode: { type: string }
+        status: { $ref: "#/components/schemas/TransactionStatus" }
+        brand: { type: string }
+        outlet: { type: string }
+        customerName: { type: string }
+        whatsapp: { type: string }
+        description: { type: string }
+        itemCount: { type: integer, nullable: true }
+        salesAmount: { type: number }
+        capitalAmount: { type: number }
+        note: { type: string }
+    Review:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customerName: { type: string }
+        maskedPhone: { type: string, example: "0821••••352" }
+        brand: { type: string, example: kopken }
+        orderCode: { type: string, nullable: true }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        tags: { type: array, items: { type: string } }
+        comment: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ReviewCreate:
+      type: object
+      required: [customerName, maskedPhone, brand, rating, comment]
+      properties:
+        accountEmail: { type: string }
+        id: { type: string, format: uuid, description: Jika diisi, dilakukan upsert }
+        customerName: { type: string, maxLength: 100 }
+        maskedPhone: { type: string, maxLength: 30 }
+        brand: { type: string, maxLength: 80 }
+        orderCode: { type: string, maxLength: 60 }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        tags: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } }
+        comment: { type: string, maxLength: 2000 }
+        createdAt: { type: string, format: date-time }
+    ReviewBulkCreate:
+      type: object
+      required: [reviews]
+      properties:
+        accountEmail: { type: string }
+        reviews:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { $ref: "#/components/schemas/ReviewCreate" }
+  responses:
+    BadRequest:
+      description: Validasi gagal / body tidak valid
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: API key tidak valid
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Akun / data tidak ditemukan
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+paths:
+  /api/transactions:
+    get:
+      tags: [Transactions]
+      summary: List transaksi
+      parameters:
+        - $ref: "#/components/parameters/AccountEmail"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/Query"
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/TransactionStatus" }
+        - name: startDate
+          in: query
+          description: Tanggal transaksi mulai (inklusif), YYYY-MM-DD
+          schema: { type: string, example: "2026-12-01" }
+        - name: endDate
+          in: query
+          description: Tanggal transaksi akhir (inklusif), YYYY-MM-DD
+          schema: { type: string, example: "2026-12-31" }
+        - name: period
+          in: query
+          description: Shortcut bulan berjalan (WIB). startDate/endDate menimpa nilainya.
+          schema: { type: string, enum: [current_month] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
+                      page: { type: integer }
+                      pageSize: { type: integer }
+                      total: { type: integer }
+                      pageCount: { type: integer }
+                      counts:
+                        type: object
+                        properties:
+                          all: { type: integer }
+                          pending: { type: integer }
+                          done: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Transactions]
+      summary: Buat transaksi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransactionCreate" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data: { $ref: "#/components/schemas/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/transactions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TxId"
+      - $ref: "#/components/parameters/AccountEmail"
+    get:
+      tags: [Transactions]
+      summary: Detail transaksi
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data: { $ref: "#/components/schemas/Transaction" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Transactions]
+      summary: Update transaksi (partial)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransactionUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data: { $ref: "#/components/schemas/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Transactions]
+      summary: Update transaksi (sama dengan PATCH)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransactionUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data: { $ref: "#/components/schemas/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Transactions]
+      summary: Hapus transaksi
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/transactions/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/TxId"
+      - $ref: "#/components/parameters/AccountEmail"
+    patch:
+      tags: [Transactions]
+      summary: Update status transaksi (body kosong = toggle)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accountEmail: { type: string }
+                status: { $ref: "#/components/schemas/TransactionStatus" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data: { $ref: "#/components/schemas/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Transactions]
+      summary: Update status transaksi (sama dengan PATCH)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accountEmail: { type: string }
+                status: { $ref: "#/components/schemas/TransactionStatus" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data: { $ref: "#/components/schemas/Transaction" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/reviews:
+    get:
+      tags: [Reviews]
+      summary: List ulasan
+      parameters:
+        - $ref: "#/components/parameters/AccountEmail"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/Query"
+        - name: brand
+          in: query
+          schema: { type: string }
+        - name: rating
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 5 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/Review" } }
+                      page: { type: integer }
+                      pageSize: { type: integer }
+                      total: { type: integer }
+                      pageCount: { type: integer }
+                      averageRating: { type: number }
+                      brands:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            brand: { type: string }
+                            count: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Reviews]
+      summary: Insert ulasan (single, atau bulk dengan field `reviews`)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/ReviewCreate"
+                - $ref: "#/components/schemas/ReviewBulkCreate"
+      responses:
+        "201":
+          description: Dibuat. Single → `data` objek Review; bulk → `count` dan `data` array.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  count: { type: integer }
+                  data:
+                    oneOf:
+                      - $ref: "#/components/schemas/Review"
+                      - type: array
+                        items: { $ref: "#/components/schemas/Review" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/reviews/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ReviewId"
+      - $ref: "#/components/parameters/AccountEmail"
+    get:
+      tags: [Reviews]
+      summary: Detail ulasan
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  data: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Reviews]
+      summary: Hapus ulasan
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }

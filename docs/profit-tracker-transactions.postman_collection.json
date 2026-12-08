@@ -1,0 +1,304 @@
+{
+  "info": {
+    "_postman_id": "a7b4f51e-3c74-4d5e-9d1d-8d8c22921c01",
+    "name": "Profit Tracker - Transactions API",
+    "description": "Collection untuk membuat, membaca, mengubah, update status, dan menghapus transaksi pada Profit Tracker.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:43123",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "pt_live_cd93255b237f8f238a10c3673d5b1d331435e251ce6c5a12",
+      "type": "string"
+    },
+    {
+      "key": "accountEmail",
+      "value": "andresihom@gmail.com",
+      "type": "string"
+    },
+    {
+      "key": "transactionId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "x-api-key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. List Transactions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions?accountEmail={{accountEmail}}&page=1&pageSize=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "transactions"],
+          "query": [
+            {
+              "key": "accountEmail",
+              "value": "{{accountEmail}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "20"
+            },
+            {
+              "key": "period",
+              "value": "current_month",
+              "description": "Bulan berjalan saja"
+            },
+            {
+              "key": "startDate",
+              "value": "2026-12-01",
+              "disabled": true
+            },
+            {
+              "key": "endDate",
+              "value": "2026-12-31",
+              "disabled": true
+            },
+            {
+              "key": "status",
+              "value": "BELUM_SELESAI",
+              "disabled": true
+            },
+            {
+              "key": "q",
+              "value": "Titan",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "Mengambil daftar transaksi dengan pagination, filter status (BELUM_SELESAI / SELESAI), dan pencarian (q)."
+      }
+    },
+    {
+      "name": "2. Create Transaction",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json && json.ok && json.data && json.data.id) {",
+              "  pm.collectionVariables.set('transactionId', json.data.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountEmail\": \"{{accountEmail}}\",\n  \"date\": \"2026-12-07\",\n  \"orderTime\": \"14:06\",\n  \"orderCode\": \"KK-2612-J2BM\",\n  \"status\": \"BELUM_SELESAI\",\n  \"brand\": \"Kopi Kenangan\",\n  \"outlet\": \"Ruko Harapan Indah\",\n  \"customerName\": \"Titan\",\n  \"whatsapp\": \"082120292352\",\n  \"description\": \"Kopi Kenangan Mantan x3 (Regular)\",\n  \"itemCount\": 3,\n  \"salesAmount\": 39000,\n  \"capitalAmount\": 20000,\n  \"note\": \"Pesanan dari web lain\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "transactions"]
+        },
+        "description": "Membuat transaksi baru. Field date, orderTime, status, dan capitalAmount otomatis diisi default jika tidak dikirim."
+      }
+    },
+    {
+      "name": "3. Get Transaction by ID or OrderCode",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}?accountEmail={{accountEmail}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "transactions", "{{transactionId}}"],
+          "query": [
+            {
+              "key": "accountEmail",
+              "value": "{{accountEmail}}"
+            }
+          ]
+        },
+        "description": "Mengambil detail 1 transaksi berdasarkan UUID (id) atau orderCode (misal KK-2612-J2BM)."
+      }
+    },
+    {
+      "name": "4. Update Transaction",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountEmail\": \"{{accountEmail}}\",\n  \"outlet\": \"Ruko Harapan Indah 2\",\n  \"itemCount\": 4,\n  \"salesAmount\": 52000,\n  \"capitalAmount\": 26000,\n  \"note\": \"Tambah 1 cup\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}?accountEmail={{accountEmail}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "transactions", "{{transactionId}}"],
+          "query": [
+            {
+              "key": "accountEmail",
+              "value": "{{accountEmail}}"
+            }
+          ]
+        },
+        "description": "Mengubah sebagian atau seluruh field transaksi berdasarkan UUID (id) atau orderCode. Profit dihitung ulang otomatis."
+      }
+    },
+    {
+      "name": "5. Update Transaction Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountEmail\": \"{{accountEmail}}\",\n  \"status\": \"SELESAI\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "transactions", "{{transactionId}}", "status"]
+        },
+        "description": "Mengubah status transaksi menjadi SELESAI atau BELUM_SELESAI (jika body kosong, otomatis toggle). Dapat dipanggil dengan UUID atau orderCode."
+      }
+    },
+    {
+      "name": "6. Delete Transaction",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/transactions/{{transactionId}}?accountEmail={{accountEmail}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "transactions", "{{transactionId}}"],
+          "query": [
+            {
+              "key": "accountEmail",
+              "value": "{{accountEmail}}"
+            }
+          ]
+        },
+        "description": "Menghapus transaksi berdasarkan UUID (id) atau orderCode."
+      }
+    },
+    {
+      "name": "7. List Reviews",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reviews?accountEmail={{accountEmail}}&page=1&pageSize=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reviews"],
+          "query": [
+            {
+              "key": "accountEmail",
+              "value": "{{accountEmail}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "20"
+            },
+            {
+              "key": "brand",
+              "value": "kopken",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "Mengambil daftar ulasan pelanggan."
+      }
+    },
+    {
+      "name": "8. Insert Single Review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountEmail\": \"{{accountEmail}}\",\n  \"customerName\": \"Titan\",\n  \"maskedPhone\": \"0821••••352\",\n  \"brand\": \"kopken\",\n  \"orderCode\": \"KK-2612-J2BM\",\n  \"rating\": 5,\n  \"tags\": [\"Harga Hemat\", \"Respon Cepat\"],\n  \"comment\": \"manteppp banget\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/reviews",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reviews"]
+        },
+        "description": "Menambahkan 1 ulasan pelanggan."
+      }
+    },
+    {
+      "name": "9. Bulk Insert Reviews",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountEmail\": \"{{accountEmail}}\",\n  \"reviews\": [\n    {\n      \"id\": \"573c51a2-4395-46d0-ad43-7f6396c375ec\",\n      \"customerName\": \"neca\",\n      \"maskedPhone\": \"0851••••708\",\n      \"brand\": \"kopken\",\n      \"rating\": 5,\n      \"tags\": [\"Menu Lengkap\", \"Tampilan Rapi\", \"Proses Mudah\", \"Harga Hemat\"],\n      \"comment\": \"beeesssttt bgttt\",\n      \"createdAt\": \"2026-12-07T09:47:17.904Z\"\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/reviews",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reviews"]
+        },
+        "description": "Import banyak ulasan sekaligus (upsert berdasarkan id jika disertakan)."
+      }
+    }
+  ]
+}

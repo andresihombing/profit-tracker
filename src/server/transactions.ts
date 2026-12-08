@@ -34,7 +34,15 @@ function parseTransactionPayload(input: unknown) {
   return {
     data: {
       date,
+      orderTime: sanitizeOptionalText(parsed.data.orderTime),
+      orderCode: sanitizeOptionalText(parsed.data.orderCode),
+      status: parsed.data.status,
+      brand: sanitizeOptionalText(parsed.data.brand),
+      outlet: sanitizeOptionalText(parsed.data.outlet),
+      customerName: sanitizeOptionalText(parsed.data.customerName),
+      whatsapp: sanitizeOptionalText(parsed.data.whatsapp),
       description: sanitizeText(parsed.data.description),
+      itemCount: parsed.data.itemCount ?? null,
       salesAmount: parsed.data.salesAmount,
       capitalAmount: parsed.data.capitalAmount,
       note: sanitizeOptionalText(parsed.data.note),
@@ -58,11 +66,20 @@ export async function createTransaction(input: unknown): Promise<ActionResult> {
     data: {
       userId: user.id,
       date: parsed.data.date,
+      orderTime: parsed.data.orderTime,
+      orderCode: parsed.data.orderCode,
+      status: parsed.data.status,
+      brand: parsed.data.brand,
+      outlet: parsed.data.outlet,
+      customerName: parsed.data.customerName,
+      whatsapp: parsed.data.whatsapp,
       description: parsed.data.description,
+      itemCount: parsed.data.itemCount,
       salesAmount: parsed.data.salesAmount,
       capitalAmount: parsed.data.capitalAmount,
       profitAmount: parsed.data.profitAmount,
       note: parsed.data.note,
+      completedAt: parsed.data.status === "SELESAI" ? new Date() : null,
     },
   });
 
@@ -87,21 +104,58 @@ export async function updateTransaction(
 
   const existing = await prisma.transaction.findFirst({
     where: { id, userId: user.id },
-    select: { id: true },
+    select: { id: true, status: true, completedAt: true },
   });
   if (!existing) {
     return { ok: false, error: "Transaksi tidak ditemukan." };
   }
 
+  const completedAt =
+    parsed.data.status === "SELESAI"
+      ? (existing.completedAt ?? new Date())
+      : null;
+
   await prisma.transaction.update({
     where: { id },
     data: {
       date: parsed.data.date,
+      orderTime: parsed.data.orderTime,
+      orderCode: parsed.data.orderCode,
+      status: parsed.data.status,
+      brand: parsed.data.brand,
+      outlet: parsed.data.outlet,
+      customerName: parsed.data.customerName,
+      whatsapp: parsed.data.whatsapp,
       description: parsed.data.description,
+      itemCount: parsed.data.itemCount,
       salesAmount: parsed.data.salesAmount,
       capitalAmount: parsed.data.capitalAmount,
       profitAmount: parsed.data.profitAmount,
       note: parsed.data.note,
+      completedAt,
+    },
+  });
+
+  revalidateFinancePages();
+  return { ok: true, id };
+}
+
+export async function toggleTransactionStatus(id: string): Promise<ActionResult> {
+  const user = await requireUser();
+  const existing = await prisma.transaction.findFirst({
+    where: { id, userId: user.id },
+    select: { id: true, status: true },
+  });
+  if (!existing) {
+    return { ok: false, error: "Transaksi tidak ditemukan." };
+  }
+
+  const nextStatus = existing.status === "SELESAI" ? "BELUM_SELESAI" : "SELESAI";
+  await prisma.transaction.update({
+    where: { id },
+    data: {
+      status: nextStatus,
+      completedAt: nextStatus === "SELESAI" ? new Date() : null,
     },
   });
 
